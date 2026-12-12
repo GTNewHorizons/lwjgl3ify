@@ -16,6 +16,7 @@ import org.lwjgl.sdl.SDL_MouseMotionEvent;
 import org.lwjgl.sdl.SDL_MouseWheelEvent;
 import org.lwjgl.sdl.SDL_TextInputEvent;
 import org.lwjgl.sdl.SDL_WindowEvent;
+import org.lwjglx.input.InputContext;
 import org.lwjglx.input.KeyCodes;
 import org.lwjglx.input.Keyboard;
 import org.lwjglx.input.Mouse;
@@ -56,59 +57,77 @@ public class Lwjgl3ifyEventLoop {
         while ((peepedEvents = SDL_PeepEvents(eventPeepArray, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST)) > 0) {
             for (int i = 0; i < peepedEvents; i++) {
                 memCopy(eventPeepArray.address(i), event.address(), event.sizeof());
+                final int type = event.type();
+                if (type >= SDL_EVENT_WINDOW_FIRST && type <= SDL_EVENT_WINDOW_LAST
+                    && InputContext.handleWindowEvent(windowEvent)) {
+                    continue;
+                }
                 if (Display.lwjgl3ify$handleSdlEvent()) {
                     continue;
                 }
-                switch (event.type()) {
-                    case SDL_EVENT_MOUSE_MOTION -> {
-                        if (Config.DEBUG_PRINT_MOUSE_EVENTS) {
-                            Lwjgl3ify.LOG.info(
-                                "[DEBUG-MOUSE] Motion ns:{} x:{} y:{} xrel:{} yrel:{}",
-                                mouseMotionEvent.timestamp(),
-                                mouseMotionEvent.x(),
-                                mouseMotionEvent.y(),
-                                mouseMotionEvent.xrel(),
-                                mouseMotionEvent.yrel());
+                switch (type) {
+                    case SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP, SDL_EVENT_MOUSE_WHEEL, SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP, SDL_EVENT_TEXT_INPUT -> {
+                        // each of these event types has the window ID at the offset of SDL_WindowEvent.windowID
+                        final InputContext window = InputContext.findWindow(windowEvent.windowID());
+                        if (window != null) {
+                            recordInputEvent(window);
                         }
-                        Mouse.addMoveEvent(mouseMotionEvent);
-                    }
-                    case SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP -> {
-                        if (Config.DEBUG_PRINT_MOUSE_EVENTS) {
-                            Lwjgl3ify.LOG.info(
-                                "[DEBUG-MOUSE] Press ns:{} button:{} press:{} clicks:{} x:{} y:{}",
-                                mouseButtonEvent.timestamp(),
-                                mouseButtonEvent.button(),
-                                mouseButtonEvent.down(),
-                                mouseButtonEvent.clicks(),
-                                mouseButtonEvent.x(),
-                                mouseButtonEvent.y());
-                        }
-                        Mouse.addButtonEvent(
-                            Mouse.sdlToLwjglMouseButton(mouseButtonEvent.button()),
-                            event.type() == SDL_EVENT_MOUSE_BUTTON_DOWN);
-                    }
-                    case SDL_EVENT_MOUSE_WHEEL -> {
-                        float xoffset = mouseWheelEvent.x();
-                        float yoffset = mouseWheelEvent.y();
-
-                        Mouse
-                            .addWheelEvent(yoffset == 0 ? (Config.INPUT_INVERT_X_WHEEL ? -xoffset : xoffset) : yoffset);
                     }
                     case SDL_EVENT_KEYMAP_CHANGED -> {
                         Lwjgl3ify.LOG.info("System keyboard layout changed, reloading key names");
                         Keyboard.populateKeyLookupTables();
                     }
-                    case SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP -> {
-                        handleKeyEvent();
-                    }
-                    case SDL_EVENT_TEXT_INPUT -> {
-                        handleTextEvent();
-                    }
                     default -> {}
                 }
             }
         }
-        Mouse.sdlMouseButtonFlags = nSDL_GetMouseState(0, 0);
+        final long mouseFocus = SDL_GetMouseFocus();
+        InputContext.pollPointers(nSDL_GetMouseState(0, 0), mouseFocus == NULL ? 0 : SDL_GetWindowID(mouseFocus));
+    }
+
+    private static void recordInputEvent(InputContext window) {
+        switch (event.type()) {
+            case SDL_EVENT_MOUSE_MOTION -> {
+                if (Config.DEBUG_PRINT_MOUSE_EVENTS) {
+                    Lwjgl3ify.LOG.info(
+                        "[DEBUG-MOUSE] Motion ns:{} x:{} y:{} xrel:{} yrel:{}",
+                        mouseMotionEvent.timestamp(),
+                        mouseMotionEvent.x(),
+                        mouseMotionEvent.y(),
+                        mouseMotionEvent.xrel(),
+                        mouseMotionEvent.yrel());
+                }
+                window.mouse.addMoveEvent(mouseMotionEvent, window.getPixelSize());
+            }
+            case SDL_EVENT_MOUSE_BUTTON_DOWN, SDL_EVENT_MOUSE_BUTTON_UP -> {
+                if (Config.DEBUG_PRINT_MOUSE_EVENTS) {
+                    Lwjgl3ify.LOG.info(
+                        "[DEBUG-MOUSE] Press ns:{} button:{} press:{} clicks:{} x:{} y:{}",
+                        mouseButtonEvent.timestamp(),
+                        mouseButtonEvent.button(),
+                        mouseButtonEvent.down(),
+                        mouseButtonEvent.clicks(),
+                        mouseButtonEvent.x(),
+                        mouseButtonEvent.y());
+                }
+                window.mouse.addButtonEvent(
+                    Mouse.sdlToLwjglMouseButton(mouseButtonEvent.button()),
+                    event.type() == SDL_EVENT_MOUSE_BUTTON_DOWN);
+            }
+            case SDL_EVENT_MOUSE_WHEEL -> {
+                float xoffset = mouseWheelEvent.x();
+                float yoffset = mouseWheelEvent.y();
+
+                window.mouse.addWheelEvent(yoffset == 0 ? (Config.INPUT_INVERT_X_WHEEL ? -xoffset : xoffset) : yoffset);
+            }
+            case SDL_EVENT_KEY_DOWN, SDL_EVENT_KEY_UP -> {
+                handleKeyEvent(window);
+            }
+            case SDL_EVENT_TEXT_INPUT -> {
+                handleTextEvent(window);
+            }
+            default -> {}
+        }
     }
 
     private static char rawKeyCodeToChar(int rawKeyCode) {
@@ -120,7 +139,7 @@ public class Lwjgl3ifyEventLoop {
     }
 
     // Assumes event type of SDL_EVENT_KEY_DOWN or SDL_EVENT_KEY_UP
-    private static void handleKeyEvent() {
+    private static void handleKeyEvent(InputContext window) {
         final long ns = keyEvent.timestamp();
         final boolean isDown = keyEvent.down();
         final boolean isRepeat = keyEvent.repeat();
@@ -152,16 +171,16 @@ public class Lwjgl3ifyEventLoop {
         } else {
             enumAction = InputEvents.KeyAction.RELEASED;
         }
-        InputEvents.injectKeyEvent(
-            new InputEvents.KeyEvent(
-                lwjgl2KeyCode,
-                lwjgl2ScanCode,
-                keyCode,
-                scanCode,
-                rawKeyCode,
-                enumAction,
-                kmods,
-                keyNamePtr));
+        final InputEvents.KeyEvent listenerEvent = new InputEvents.KeyEvent(
+            lwjgl2KeyCode,
+            lwjgl2ScanCode,
+            keyCode,
+            scanCode,
+            rawKeyCode,
+            enumAction,
+            kmods,
+            keyNamePtr);
+        window.sendToListeners(() -> InputEvents.injectKeyEvent(listenerEvent));
 
         final boolean isLatinLetterScancode = scanCode >= SDL_SCANCODE_A && scanCode <= SDL_SCANCODE_Z;
         if (rawKeyCode >= SDLK_SPACE && rawKeyCode <= SDLK_TILDE || isLatinLetterScancode) {
@@ -202,13 +221,13 @@ public class Lwjgl3ifyEventLoop {
                     ctrlGraphicalMode = Config.INPUT_CTRL_ALT_TEXT;
                 }
                 if (ctrlGraphicalMode) {
-                    Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, escapeChar, ns);
+                    window.keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, escapeChar, ns);
                 }
             } else {
                 ctrlGraphicalMode = false;
             }
             if ((SDL_KMOD_GUI & kmods) != 0) {
-                Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, rawKeyCodeToChar(rawKeyCode), ns);
+                window.keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, rawKeyCodeToChar(rawKeyCode), ns);
             } else if ((SDL_KMOD_CTRL & kmods) != 0 && !ctrlGraphicalMode) { // Handle ctrl + x/c/v.
                 if (Config.DEBUG_PRINT_KEY_EVENTS) {
                     Lwjgl3ify.LOG.info(
@@ -216,16 +235,16 @@ public class Lwjgl3ifyEventLoop {
                         isAlt,
                         isAltGr);
                 }
-                Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, escapeChar, ns);
+                window.keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, escapeChar, ns);
             } else {
-                Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, rawKeyCodeToChar(rawKeyCode), ns);
+                window.keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, rawKeyCodeToChar(rawKeyCode), ns);
             }
         } else { // Other key with no char event associated
-            Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, rawKeyCodeToChar(rawKeyCode), ns);
+            window.keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, rawKeyCodeToChar(rawKeyCode), ns);
         }
     }
 
-    private static void handleTextEvent() {
+    private static void handleTextEvent(InputContext window) {
         final long ns = textEvent.timestamp();
         final String text = textEvent.textString();
         if (text == null) {
@@ -234,8 +253,9 @@ public class Lwjgl3ifyEventLoop {
         if (Config.DEBUG_PRINT_KEY_EVENTS) {
             Lwjgl3ify.LOG.info("[DEBUG-KEY] ns:{} text:<{}>", ns, text);
         }
-        InputEvents.injectTextEvent(new InputEvents.TextEvent(text));
+        final InputEvents.TextEvent listenerEvent = new InputEvents.TextEvent(text);
+        window.sendToListeners(() -> InputEvents.injectTextEvent(listenerEvent));
         text.chars()
-            .forEachOrdered(c -> Keyboard.addCharEvent(Keyboard.KEY_NONE, c));
+            .forEachOrdered(window.keyboard::addCharEvent);
     }
 }

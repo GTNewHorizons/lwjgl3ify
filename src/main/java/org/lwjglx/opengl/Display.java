@@ -42,6 +42,7 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.Platform;
 import org.lwjglx.Lwjgl3ifyEventLoop;
 import org.lwjglx.Sys;
+import org.lwjglx.input.InputContext;
 import org.lwjglx.input.Keyboard;
 import org.lwjglx.input.Mouse;
 
@@ -268,6 +269,7 @@ public class Display {
                     throw new RuntimeException("Could not create the Display window: " + SDL_GetError());
                 }
                 sdlWindowId = SDL_GetWindowID(sdlWindow);
+                InputContext.DISPLAY.attach(sdlWindow);
 
                 if (savedIcons != null) {
                     setIcon(savedIcons);

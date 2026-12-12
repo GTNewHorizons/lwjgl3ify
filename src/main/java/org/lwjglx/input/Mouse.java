@@ -15,7 +15,6 @@ import org.lwjglx.opengl.Display;
 
 import me.eigenraven.lwjgl3ify.api.FloatMouseHelper;
 import me.eigenraven.lwjgl3ify.client.MainThreadExec;
-import me.eigenraven.lwjgl3ify.core.Config;
 
 public class Mouse {
 
@@ -27,34 +26,9 @@ public class Mouse {
 
     private static boolean grabbed = false;
 
-    private static int lastEventX = 0;
-    private static int lastEventY = 0;
-
-    private static int latestX = 0;
-    private static int latestY = 0;
-
-    private static int x = 0;
-    private static int y = 0;
-
-    private static int dx = 0, dy = 0, dwheel = 0;
-    private static float dxFloat = 0, dyFloat = 0;
-
-    private static EventQueue queue = new EventQueue(128);
-
     public static volatile int sdlMouseButtonFlags = 0;
 
-    private static int[] buttonEvents = new int[queue.getMaxEvents()];
-    private static boolean[] buttonEventStates = new boolean[queue.getMaxEvents()];
-    private static int[] xEvents = new int[queue.getMaxEvents()];
-    private static int[] yEvents = new int[queue.getMaxEvents()];
-    private static int[] wheelEvents = new int[queue.getMaxEvents()];
-    private static int[] lastxEvents = new int[queue.getMaxEvents()];
-    private static int[] lastyEvents = new int[queue.getMaxEvents()];
-    private static long[] nanoTimeEvents = new long[queue.getMaxEvents()];
-
     private static boolean clipPostionToDisplay = true;
-    private static int ignoreNextDelta = 0;
-    private static int ignoreNextMove = 0;
 
     public static int sdlToLwjglMouseButton(byte sdlMouseButton) {
         return switch (sdlMouseButton) {
@@ -78,145 +52,25 @@ public class Mouse {
         };
     }
 
-    // Accumulate small floating-point movements
-    static float dxAccum = 0.0f, dyAccum = 0.0f;
-
     public static void addMoveEvent(SDL_MouseMotionEvent event) {
-        if (ignoreNextMove > 0) {
-            ignoreNextMove--;
-            return;
-        }
-        float scale = Display.getPixelScaleFactor();
-        final float mouseX = event.x() * scale;
-        final float mouseY = event.y() * scale;
-        // convert from screen-space coordinates to framebuffer coordinates
-        dxFloat += event.xrel() * scale;
-        dyFloat -= event.yrel() * scale;
-        dxAccum += event.xrel() * scale;
-        dyAccum -= event.yrel() * scale;
-        final int wholeDx = Math.round(dxAccum), wholeDy = Math.round(dyAccum);
-        dxAccum -= wholeDx;
-        dyAccum -= wholeDy;
-        dx += wholeDx;
-        dy += wholeDy;
-        latestX = (int) mouseX;
-        latestY = Display.getHeight() - (int) mouseY;
-        if (ignoreNextDelta > 0) {
-            ignoreNextDelta--;
-            x = latestX;
-            y = latestY;
-            lastEventX = latestX;
-            lastEventY = latestY;
-            dx = 0;
-            dy = 0;
-            dxAccum = 0;
-            dyAccum = 0;
-            dxFloat = 0;
-            dyFloat = 0;
-        }
-
-        // Coalesce with the last unread motion event, so a burst of motion can't evict button events from the queue
-        if (queue.getEventCount() > 0) {
-            final int last = queue.getLastWrittenPos();
-            if (buttonEvents[last] == -1 && wheelEvents[last] == 0) {
-                lastEventX = latestX;
-                lastEventY = latestY;
-                xEvents[last] = latestX;
-                yEvents[last] = latestY;
-                nanoTimeEvents[last] = Sys.getNanoTime();
-                return;
-            }
-        }
-
-        lastxEvents[queue.getNextPos()] = lastEventX;
-        lastyEvents[queue.getNextPos()] = lastEventY;
-        lastEventX = latestX;
-        lastEventY = latestY;
-
-        xEvents[queue.getNextPos()] = latestX;
-        yEvents[queue.getNextPos()] = latestY;
-
-        wheelEvents[queue.getNextPos()] = 0;
-
-        buttonEvents[queue.getNextPos()] = -1;
-        buttonEventStates[queue.getNextPos()] = false;
-
-        nanoTimeEvents[queue.getNextPos()] = Sys.getNanoTime();
-
-        queue.add();
+        final InputContext window = InputContext.current();
+        window.mouse.addMoveEvent(event, window.getPixelSize());
     }
 
     public static void addButtonEvent(int button, boolean pressed) {
-        lastxEvents[queue.getNextPos()] = lastEventX;
-        lastyEvents[queue.getNextPos()] = lastEventY;
-        lastEventX = latestX;
-        lastEventY = latestY;
-
-        xEvents[queue.getNextPos()] = latestX;
-        yEvents[queue.getNextPos()] = latestY;
-
-        wheelEvents[queue.getNextPos()] = 0;
-
-        buttonEvents[queue.getNextPos()] = button;
-        buttonEventStates[queue.getNextPos()] = pressed;
-
-        nanoTimeEvents[queue.getNextPos()] = Sys.getNanoTime();
-
-        queue.add();
+        InputContext.current().mouse.addButtonEvent(button, pressed);
     }
 
-    static double fractionalWheelPosition = 0.0;
     // Used for our config screen for ease of access
     public static double totalScrollAmount = 0.0;
 
     public static void addWheelEvent(double delta) {
-        if (Config.INPUT_INVERT_WHEEL) {
-            delta = -delta;
-        }
-        delta *= Config.INPUT_SCROLL_SPEED;
-        if (Config.FORCE_DISCRETE_SCROLLING) {
-            delta = Math.signum(delta);
-        }
-
-        // Round instead of truncating toward zero, otherwise the first notch after a direction change is lost
-        // when hi-res sub-steps don't sum to exactly one notch (e.g. Logitech MagSpeed wheels)
-        final int lastWheel = (int) Math.round(fractionalWheelPosition);
-        fractionalWheelPosition += delta;
-        totalScrollAmount += delta;
-        final int newWheel = (int) Math.round(fractionalWheelPosition);
-        if (newWheel != lastWheel) {
-            lastxEvents[queue.getNextPos()] = lastEventX;
-            lastyEvents[queue.getNextPos()] = lastEventY;
-            lastEventX = latestX;
-            lastEventY = latestY;
-            dwheel += newWheel - lastWheel;
-
-            xEvents[queue.getNextPos()] = latestX;
-            yEvents[queue.getNextPos()] = latestY;
-
-            wheelEvents[queue.getNextPos()] = newWheel - lastWheel;
-
-            buttonEvents[queue.getNextPos()] = -1;
-            buttonEventStates[queue.getNextPos()] = false;
-
-            nanoTimeEvents[queue.getNextPos()] = Sys.getNanoTime();
-
-            queue.add();
-        }
-        fractionalWheelPosition -= newWheel;
+        InputContext.current().mouse.addWheelEvent(delta);
     }
 
     public static void poll() {
-
-        if (!grabbed && clipPostionToDisplay) {
-            if (latestX < 0) latestX = 0;
-            if (latestY < 0) latestY = 0;
-            if (latestX > Display.getWidth() - 1) latestX = Display.getWidth() - 1;
-            if (latestY > Display.getHeight() - 1) latestY = Display.getHeight() - 1;
-        }
-
-        x = latestX;
-        y = latestY;
+        final InputContext window = InputContext.current();
+        window.mouse.poll(window.getPixelSize(), window == InputContext.DISPLAY && isGrabbed());
     }
 
     public static void create() {
@@ -233,6 +87,7 @@ public class Mouse {
         if (grabbed == grab) {
             return;
         }
+        final MouseState display = InputContext.DISPLAY.mouse;
         MainThreadExec.runOnMainThread(() -> {
             try (final MemoryStack ms = MemoryStack.stackPush()) {
                 final IntBuffer w = ms.ints(0);
@@ -250,14 +105,9 @@ public class Mouse {
                     // producing an incorrect delta. SDL2 fixed the same issue by ignoring the first
                     // mouse motion event after enabling relative mouse mode, which was never ported to SDL3:
                     // https://github.com/libsdl-org/SDL/issues/7918
-                    ignoreNextDelta = 1;
+                    display.ignoreNextDelta = 1;
                 }
-                dx = 0;
-                dy = 0;
-                dxAccum = 0;
-                dyAccum = 0;
-                dxFloat = 0;
-                dyFloat = 0;
+                display.resetMovement();
             }
         });
         grabbed = grab;
@@ -268,95 +118,109 @@ public class Mouse {
     }
 
     public static boolean isButtonDown(int button) {
-        return (sdlMouseButtonFlags & (1 << (lwjglToSdlMouseButton(button) - 1))) != 0;
+        return (InputContext.current().mouse.sdlButtonFlags & (1 << (lwjglToSdlMouseButton(button) - 1))) != 0;
     }
 
     public static boolean next() {
-        return queue.next();
+        return InputContext.current().mouse.queue.next();
     }
 
     public static int getEventX() {
-        return xEvents[queue.getCurrentPos()];
+        final MouseState mouse = InputContext.current().mouse;
+        return mouse.xEvents[mouse.queue.getCurrentPos()];
     }
 
     public static int getEventY() {
-        return yEvents[queue.getCurrentPos()];
+        final MouseState mouse = InputContext.current().mouse;
+        return mouse.yEvents[mouse.queue.getCurrentPos()];
     }
 
     public static int getEventDX() {
-        return xEvents[queue.getCurrentPos()] - lastxEvents[queue.getCurrentPos()];
+        final MouseState mouse = InputContext.current().mouse;
+        return mouse.xEvents[mouse.queue.getCurrentPos()] - mouse.lastxEvents[mouse.queue.getCurrentPos()];
     }
 
     public static int getEventDY() {
-        return yEvents[queue.getCurrentPos()] - lastyEvents[queue.getCurrentPos()];
+        final MouseState mouse = InputContext.current().mouse;
+        return mouse.yEvents[mouse.queue.getCurrentPos()] - mouse.lastyEvents[mouse.queue.getCurrentPos()];
     }
 
     public static long getEventNanoseconds() {
-        return nanoTimeEvents[queue.getCurrentPos()];
+        final MouseState mouse = InputContext.current().mouse;
+        return mouse.nanoTimeEvents[mouse.queue.getCurrentPos()];
     }
 
     public static int getEventButton() {
-        return buttonEvents[queue.getCurrentPos()];
+        final MouseState mouse = InputContext.current().mouse;
+        return mouse.buttonEvents[mouse.queue.getCurrentPos()];
     }
 
     public static boolean getEventButtonState() {
-        return buttonEventStates[queue.getCurrentPos()];
+        final MouseState mouse = InputContext.current().mouse;
+        return mouse.buttonEventStates[mouse.queue.getCurrentPos()];
     }
 
     public static int getEventDWheel() {
-        return wheelEvents[queue.getCurrentPos()];
+        final MouseState mouse = InputContext.current().mouse;
+        return mouse.wheelEvents[mouse.queue.getCurrentPos()];
     }
 
     public static int getX() {
-        return x;
+        return InputContext.current().mouse.x;
     }
 
     public static int getY() {
-        return y;
+        return InputContext.current().mouse.y;
     }
 
     public static int getDX() {
-        int value = dx;
-        dx = 0;
-        dxFloat = 0;
+        final MouseState mouse = InputContext.current().mouse;
+        int value = mouse.dx;
+        mouse.dx = 0;
+        mouse.dxFloat = 0;
         return value;
     }
 
     public static int getDY() {
-        int value = dy;
-        dy = 0;
-        dyFloat = 0;
+        final MouseState mouse = InputContext.current().mouse;
+        int value = mouse.dy;
+        mouse.dy = 0;
+        mouse.dyFloat = 0;
         return value;
     }
 
     public static float lwjgl3ify$getDXFloat() {
-        float value = dxFloat;
-        dx = 0;
-        dxFloat = 0;
+        final MouseState mouse = InputContext.current().mouse;
+        float value = mouse.dxFloat;
+        mouse.dx = 0;
+        mouse.dxFloat = 0;
         return value;
     }
 
     public static float lwjgl3ify$getDYFloat() {
-        float value = dyFloat;
-        dy = 0;
-        dyFloat = 0;
+        final MouseState mouse = InputContext.current().mouse;
+        float value = mouse.dyFloat;
+        mouse.dy = 0;
+        mouse.dyFloat = 0;
         return value;
     }
 
     public static void lwjgl3ify$updateMouseHelper(FloatMouseHelper mouseHelper) {
-        mouseHelper.lwjgl3ify$setIntDX(dx);
-        mouseHelper.lwjgl3ify$setIntDY(dy);
-        mouseHelper.lwjgl3ify$setFloatDX(dxFloat);
-        mouseHelper.lwjgl3ify$setFloatDY(dyFloat);
-        dx = 0;
-        dxFloat = 0;
-        dy = 0;
-        dyFloat = 0;
+        final MouseState mouse = InputContext.current().mouse;
+        mouseHelper.lwjgl3ify$setIntDX(mouse.dx);
+        mouseHelper.lwjgl3ify$setIntDY(mouse.dy);
+        mouseHelper.lwjgl3ify$setFloatDX(mouse.dxFloat);
+        mouseHelper.lwjgl3ify$setFloatDY(mouse.dyFloat);
+        mouse.dx = 0;
+        mouse.dxFloat = 0;
+        mouse.dy = 0;
+        mouse.dyFloat = 0;
     }
 
     public static int getDWheel() {
-        int value = dwheel;
-        dwheel = 0;
+        final MouseState mouse = InputContext.current().mouse;
+        int value = mouse.dwheel;
+        mouse.dwheel = 0;
         return value;
     }
 
