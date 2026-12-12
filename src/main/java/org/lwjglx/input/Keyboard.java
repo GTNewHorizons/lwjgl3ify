@@ -19,10 +19,8 @@ import com.google.common.base.Objects;
 
 import gnu.trove.map.hash.TIntObjectHashMap;
 import gnu.trove.map.hash.TObjectIntHashMap;
-import me.eigenraven.lwjgl3ify.Lwjgl3ify;
 import me.eigenraven.lwjgl3ify.api.InputEvents;
 import me.eigenraven.lwjgl3ify.client.MainThreadExec;
-import me.eigenraven.lwjgl3ify.core.Config;
 
 public class Keyboard {
 
@@ -189,8 +187,6 @@ public class Keyboard {
         }
     }
 
-    private static boolean doRepeatEvents = false;
-
     public static final int KEYBOARD_SIZE = Short.MAX_VALUE;
     public static Queue<KeyEvent> eventQueue = new ArrayBlockingQueue<>(256);
     private static final String[] unlocalizedKeyNameMiniLut = new String[Short.MAX_VALUE];
@@ -238,49 +234,25 @@ public class Keyboard {
     }
 
     public static void addRawKeyEvent(KeyEvent event) {
-        boolean actuallyDoRepeatEvents = doRepeatEvents || Config.INPUT_ALWAYS_REPEAT_KEYS;
-        if (event == null || (event.state == KeyState.REPEAT && !actuallyDoRepeatEvents)) {
-            return;
-        }
-        if (Config.DEBUG_PRINT_KEY_EVENTS) {
-            Lwjgl3ify.LOG.info(
-                "[DEBUG-KEY-QUEUE] queued key event key:{} action:{} state:{} charname:{} naive-char:{}",
-                event.key,
-                event.state,
-                event.state,
-                java.awt.event.KeyEvent.getKeyText(KeyCodes.lwjglToAwt(event.key)),
-                (event.key >= 32 && event.key < 127) ? (event.key) : '?');
-        }
-        try {
-            eventQueue.add(event);
-        } catch (IllegalStateException ignored) {}
+        InputContext.current().keyboard.addRawKeyEvent(event);
     }
 
     public static void addSdlKeyEvent(int key, int scancode, InputEvents.KeyAction action, int mods, int c,
         long nanoTime) {
-        final KeyState state = switch (action) {
-            case PRESSED -> KeyState.PRESS;
-            case RELEASED -> KeyState.RELEASE;
-            case REPEATED -> KeyState.REPEAT;
-        };
-        addRawKeyEvent(
-            new KeyEvent(KeyCodes.sdlScancodeToLwjgl(scancode), KeyCodes.sdlKeycodeToLwjgl(key), c, state, nanoTime));
+        InputContext.current().keyboard.addSdlKeyEvent(key, scancode, action, c, nanoTime);
     }
 
     public static void addCharEvent(int key, int c) {
-        if (Config.DEBUG_PRINT_KEY_EVENTS) {
-            Lwjgl3ify.LOG.info("[DEBUG-KEY-QUEUE] queued char virtual keypress codepoint:{} char:{}", c, c);
-        }
-        try {
-            eventQueue.add(new KeyEvent(KEY_NONE, KEY_NONE, c, KeyState.PRESS, Sys.getNanoTime()));
-        } catch (IllegalStateException ignored) {}
+        InputContext.current().keyboard.addCharEvent(c);
     }
 
     public static void create() {}
 
     public static boolean isKeyDown(int key) {
         final ByteBuffer array = sdlKeyPressedArray;
-        if (key == KEY_NONE || array == null) {
+        if (key == KEY_NONE || array == null
+            || !InputContext.current()
+                .hasKeyboardFocus()) {
             return false;
         }
         final int sdlScancode = KeyCodes.lwjglToSdlScancode(key);
@@ -295,11 +267,11 @@ public class Keyboard {
     }
 
     public static void enableRepeatEvents(boolean enable) {
-        doRepeatEvents = enable;
+        InputContext.current().keyboard.doRepeatEvents = enable;
     }
 
     public static boolean areRepeatEventsEnabled() {
-        return doRepeatEvents;
+        return InputContext.current().keyboard.doRepeatEvents;
     }
 
     public static int getKeyCount() {

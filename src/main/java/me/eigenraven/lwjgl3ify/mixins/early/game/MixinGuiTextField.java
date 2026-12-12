@@ -4,9 +4,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
 import net.minecraft.client.gui.GuiTextField;
 
+import org.lwjglx.input.InputContext;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -35,6 +37,9 @@ public class MixinGuiTextField implements GuiTextFieldExt {
     @Shadow
     private int cursorPosition;
 
+    @Unique
+    private InputContext lwjgl3ify$textInputContext = InputContext.DISPLAY;
+
     @Override
     public int lwjgl3ify$getCaretOffset() {
         final GuiTextField self = (GuiTextField) (Object) this;
@@ -48,6 +53,11 @@ public class MixinGuiTextField implements GuiTextFieldExt {
         return font.getStringWidth(visible.substring(0, caret));
     }
 
+    @Override
+    public InputContext lwjgl3ify$getTextInputContext() {
+        return lwjgl3ify$textInputContext;
+    }
+
     @Inject(method = "setFocused", at = @At("HEAD"))
     private void lwjgl3ify$onFocusChange(boolean nowFocused, CallbackInfo ci) {
         final GuiTextField self = (GuiTextField) (Object) this;
@@ -59,10 +69,25 @@ public class MixinGuiTextField implements GuiTextFieldExt {
             return;
         }
         if (nowFocused) {
+            lwjgl3ify$textInputContext = InputContext.current();
             TextFieldHandler.beginTextInput();
         } else {
             TextFieldHandler.endTextInput(self);
         }
+    }
+
+    // a mod can move the screen of a focused field to another window
+    @Inject(method = "drawTextBox", at = @At("HEAD"))
+    private void lwjgl3ify$moveTextInput(CallbackInfo ci) {
+        final InputContext window = InputContext.current();
+        if (!isFocused || window == lwjgl3ify$textInputContext) {
+            return;
+        }
+        final GuiTextField self = (GuiTextField) (Object) this;
+        TextFieldHandler.endTextInput(self);
+        lwjgl3ify$textInputContext = window;
+        TextFieldHandler.setFocusedTextField(self);
+        TextFieldHandler.beginTextInput();
     }
 
     @Redirect(
@@ -73,7 +98,6 @@ public class MixinGuiTextField implements GuiTextFieldExt {
     private void lwjgl3ify$denyStandardTextInput(GuiTextField instance, String s) {
         // Inject queued IME text input
         final GuiTextField self = (GuiTextField) (Object) this;
-        self.writeText(TextFieldHandler.textBuffer.toString());
-        TextFieldHandler.textBuffer.delete(0, TextFieldHandler.textBuffer.length());
+        self.writeText(TextFieldHandler.takeTypedText());
     }
 }
