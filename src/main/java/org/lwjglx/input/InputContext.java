@@ -27,15 +27,23 @@ import me.eigenraven.lwjgl3ify.client.TextInputState;
 @ApiStatus.Internal
 public final class InputContext {
 
-    public static final InputContext DISPLAY = new InputContext();
+    public static final InputContext DISPLAY = new InputContext(true);
     private static final Map<Integer, InputContext> REGISTERED = new ConcurrentHashMap<>();
     private static volatile InputContext current = DISPLAY;
     private static volatile InputContext keyboardFocus = DISPLAY;
 
     public final MouseState mouse = new MouseState();
-    public final KeyboardState keyboard = new KeyboardState();
+    public final KeyboardState keyboard;
     public final TextInputState textInput = new TextInputState();
     private final Queue<Runnable> pendingListenerEvents = new ConcurrentLinkedQueue<>();
+
+    public InputContext() {
+        this(false);
+    }
+
+    private InputContext(boolean initiallyCurrent) {
+        keyboard = new KeyboardState(initiallyCurrent);
+    }
 
     private volatile long sdlWindow;
     private volatile int windowId;

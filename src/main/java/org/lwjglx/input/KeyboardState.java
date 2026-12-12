@@ -23,12 +23,15 @@ public final class KeyboardState {
     private static final Object QUEUE_LOCK = new Object();
 
     /** The queue of this window while another window is current, or null while this window is current. */
-    private @Nullable Queue<Keyboard.KeyEvent> storedQueue = new ArrayBlockingQueue<>(256);
+    private @Nullable Queue<Keyboard.KeyEvent> storedQueue;
     boolean doRepeatEvents = false;
 
-    public KeyboardState() {
-        // the head of the queue is the event that Keyboard.getEventKey() and the other getters read
-        storedQueue.add(new Keyboard.KeyEvent(0, 0, '\0', Keyboard.KeyState.RELEASE, Sys.getNanoTime()));
+    public KeyboardState(boolean initiallyCurrent) {
+        if (!initiallyCurrent) {
+            storedQueue = new ArrayBlockingQueue<>(256);
+            // the head of the queue is the event that Keyboard.getEventKey() and the other getters read
+            storedQueue.add(new Keyboard.KeyEvent(0, 0, '\0', Keyboard.KeyState.RELEASE, Sys.getNanoTime()));
+        }
     }
 
     public void makeCurrent(KeyboardState previous) {
