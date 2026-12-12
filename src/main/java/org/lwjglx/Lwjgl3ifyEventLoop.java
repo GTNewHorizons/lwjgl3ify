@@ -220,9 +220,15 @@ public class Lwjgl3ifyEventLoop {
             } else {
                 Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, rawKeyCodeToChar(rawKeyCode), ns);
             }
-        } else { // Other key with no char event associated
-            Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, rawKeyCodeToChar(rawKeyCode), ns);
-        }
+        } else if (rawKeyCode >= SDLK_KP_1 && rawKeyCode <= SDLK_KP_0
+            && (kmods & SDL_KMOD_NUM) != 0
+            && (kmods & (SDL_KMOD_SHIFT | SDL_KMOD_CTRL | SDL_KMOD_ALT | SDL_KMOD_GUI)) == 0
+            && !SDL_TextInputActive(Display.getWindow())) {
+                int digit = rawKeyCode == SDLK_KP_0 ? '0' : '1' + rawKeyCode - SDLK_KP_1;
+                Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, digit, ns);
+            } else { // Other key with no char event associated
+                Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, rawKeyCodeToChar(rawKeyCode), ns);
+            }
     }
 
     private static void handleTextEvent() {
