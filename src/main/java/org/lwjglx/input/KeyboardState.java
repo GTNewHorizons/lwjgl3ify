@@ -19,6 +19,9 @@ import me.eigenraven.lwjgl3ify.core.Config;
 @ApiStatus.Internal
 public final class KeyboardState {
 
+    // the SDL main thread can add a key event while the client thread switches windows
+    private static final Object QUEUE_LOCK = new Object();
+
     /** The queue of this window while another window is current, or null while this window is current. */
     private @Nullable Queue<Keyboard.KeyEvent> storedQueue = new ArrayBlockingQueue<>(256);
     boolean doRepeatEvents = false;
@@ -29,9 +32,11 @@ public final class KeyboardState {
     }
 
     public void makeCurrent(KeyboardState previous) {
-        previous.storedQueue = Keyboard.eventQueue;
-        Keyboard.eventQueue = storedQueue;
-        storedQueue = null;
+        synchronized (QUEUE_LOCK) {
+            previous.storedQueue = Keyboard.eventQueue;
+            Keyboard.eventQueue = storedQueue;
+            storedQueue = null;
+        }
     }
 
     public void addSdlKeyEvent(int key, int scancode, InputEvents.KeyAction action, int c, long nanoTime) {
@@ -75,9 +80,11 @@ public final class KeyboardState {
     }
 
     private void addEvent(Keyboard.KeyEvent event) {
-        final Queue<Keyboard.KeyEvent> queue = storedQueue != null ? storedQueue : Keyboard.eventQueue;
-        try {
-            queue.add(event);
-        } catch (IllegalStateException ignored) {}
+        synchronized (QUEUE_LOCK) {
+            final Queue<Keyboard.KeyEvent> queue = storedQueue != null ? storedQueue : Keyboard.eventQueue;
+            try {
+                queue.add(event);
+            } catch (IllegalStateException ignored) {}
+        }
     }
 }

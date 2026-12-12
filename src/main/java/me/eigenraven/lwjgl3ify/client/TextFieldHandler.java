@@ -46,7 +46,8 @@ public final class TextFieldHandler {
     }
 
     public static void endTextInput(@Nullable GuiTextField textField) {
-        final InputContext window = InputContext.current();
+        final InputContext window = textField != null ? ((GuiTextFieldExt) textField).lwjgl3ify$getTextInputContext()
+            : InputContext.current();
         final TextInputState input = window.textInput;
         if (input.textInputDepth <= 0) {
             return;

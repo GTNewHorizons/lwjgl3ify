@@ -103,18 +103,27 @@ public final class InputContext {
     }
 
     public void deliverEvents() {
+        runAsCurrent(() -> {
+            for (Runnable event = pendingListenerEvents.poll(); event != null; event = pendingListenerEvents.poll()) {
+                event.run();
+            }
+        });
+    }
+
+    private void runAsCurrent(Runnable events) {
         final InputContext previous = current;
         makeCurrent();
-        for (Runnable event = pendingListenerEvents.poll(); event != null; event = pendingListenerEvents.poll()) {
-            event.run();
+        try {
+            events.run();
+        } finally {
+            previous.makeCurrent();
         }
-        previous.makeCurrent();
     }
 
     /** Sends a key or text event of the display to the keyboard listeners, and queues the event of another window. */
     public void sendToListeners(Runnable event) {
         if (this == DISPLAY) {
-            event.run();
+            runAsCurrent(event);
             return;
         }
         pendingListenerEvents.add(event);
