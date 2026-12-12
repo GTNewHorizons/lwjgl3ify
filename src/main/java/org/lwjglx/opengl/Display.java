@@ -2,6 +2,7 @@ package org.lwjglx.opengl;
 
 import static org.lwjgl.sdl.SDLError.*;
 import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_QUIT;
+import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_CLOSE_REQUESTED;
 import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_EXPOSED;
 import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_GAINED;
 import static org.lwjgl.sdl.SDLEvents.SDL_EVENT_WINDOW_FOCUS_LOST;
@@ -861,7 +862,11 @@ public class Display {
      */
     public static synchronized boolean lwjgl3ify$handleSdlEvent() {
         return switch (Lwjgl3ifyEventLoop.event.type()) {
-            case SDL_EVENT_QUIT -> {
+            case SDL_EVENT_QUIT, SDL_EVENT_WINDOW_CLOSE_REQUESTED -> {
+                if (Lwjgl3ifyEventLoop.event.type() == SDL_EVENT_WINDOW_CLOSE_REQUESTED
+                    && Lwjgl3ifyEventLoop.windowEvent.windowID() != sdlWindowId) {
+                    yield true;
+                }
                 displayCloseRequested = true;
                 if (Config.DEBUG_PRINT_WINDOW_EVENTS) {
                     Lwjgl3ify.LOG.info("[DEBUG-WINDOW] window-close-request");
