@@ -17,6 +17,7 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjglx.Lwjgl3ifyEventLoop;
 
 import me.eigenraven.lwjgl3ify.client.MainThreadExec;
+import me.eigenraven.lwjgl3ify.client.TextInputState;
 
 /**
  * The display and each SDL window that a mod registers have one {@code InputContext}. {@link Mouse} and
@@ -33,6 +34,7 @@ public final class InputContext {
 
     public final MouseState mouse = new MouseState();
     public final KeyboardState keyboard = new KeyboardState();
+    public final TextInputState textInput = new TextInputState();
     private final Queue<Runnable> pendingListenerEvents = new ConcurrentLinkedQueue<>();
 
     private volatile long sdlWindow;

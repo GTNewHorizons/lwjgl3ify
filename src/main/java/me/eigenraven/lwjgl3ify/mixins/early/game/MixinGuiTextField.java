@@ -73,7 +73,6 @@ public class MixinGuiTextField implements GuiTextFieldExt {
     private void lwjgl3ify$denyStandardTextInput(GuiTextField instance, String s) {
         // Inject queued IME text input
         final GuiTextField self = (GuiTextField) (Object) this;
-        self.writeText(TextFieldHandler.textBuffer.toString());
-        TextFieldHandler.textBuffer.delete(0, TextFieldHandler.textBuffer.length());
+        self.writeText(TextFieldHandler.takeTypedText());
     }
 }

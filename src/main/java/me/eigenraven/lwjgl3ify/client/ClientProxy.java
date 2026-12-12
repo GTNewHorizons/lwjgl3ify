@@ -122,7 +122,7 @@ public class ClientProxy extends CommonProxy {
     @SuppressWarnings("unused")
     public void onRenderTick(final TickEvent.RenderTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
-            TextFieldHandler.updateTextInputArea();
+            TextFieldHandler.updateTextInputAreas();
         }
     }
 
