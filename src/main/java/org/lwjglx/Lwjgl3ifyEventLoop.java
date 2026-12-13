@@ -190,8 +190,11 @@ public class Lwjgl3ifyEventLoop {
                 escapeChar = (char) ((rawKeyCode | 0x20) - 'a' + 1);
             } else if (isLatinLetterScancode && (rawKeyCode < SDLK_SPACE || rawKeyCode > SDLK_TILDE)) {
                 escapeChar = (char) (scanCode - SDL_SCANCODE_A + 1);
-            } else {
+            } else if (isLatinLetterScancode || keyCode >= SDLK_AT && keyCode <= SDLK_TILDE) {
                 escapeChar = (char) (keyCode & 0x1f);
+            } else {
+                // Masking digits or punctuation would give a letter's code (6 -> Ctrl+V, 8 -> Ctrl+X)
+                escapeChar = Keyboard.CHAR_NONE;
             }
 
             if (isAlt) {
