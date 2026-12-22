@@ -1,5 +1,9 @@
 package org.lwjglx.opengl;
 
+import java.nio.IntBuffer;
+
+import org.lwjgl.system.MemoryStack;
+
 public class AMDPerformanceMonitor {
 
     public static final int GL_COUNTER_RANGE_AMD = (int) 35777;
@@ -64,9 +68,10 @@ public class AMDPerformanceMonitor {
     }
 
     public static void glSelectPerfMonitorCountersAMD(int monitor, boolean enable, int group, int counter) {
-
-        org.lwjgl.opengl.AMDPerformanceMonitor
-            .glSelectPerfMonitorCountersAMD(monitor, enable, group, new int[] { counter });
+        try (MemoryStack ms = MemoryStack.stackPush()) {
+            IntBuffer counters = ms.ints(counter);
+            org.lwjgl.opengl.AMDPerformanceMonitor.glSelectPerfMonitorCountersAMD(monitor, enable, group, counters);
+        }
 
     }
 

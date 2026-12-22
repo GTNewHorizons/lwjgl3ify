@@ -24,11 +24,6 @@ dependencies {
     vanilla_minecraft(libs.gson)
     forgePatchesEmbedded(libs.gson)
 
-    patchedMinecraft("org.lwjgl:lwjgl-sdl:${lwjglVersion}")
-    patchedMinecraft("org.lwjgl:lwjgl-sdl:${lwjglVersion}:${lwjgl3Natives}")
-    patchedMinecraft("org.lwjgl:lwjgl-spng:${lwjglVersion}")
-    patchedMinecraft("org.lwjgl:lwjgl-spng:${lwjglVersion}:${lwjgl3Natives}")
-
     utilImplementation(libs.asm)
     utilImplementation(libs.asmTree)
     utilImplementation("org.apache.commons:commons-lang3:3.17.0")
@@ -51,6 +46,7 @@ dependencies {
     forgePatchesEmbedded("org.mvel:mvel2:2.5.2.Final")
 
     compileOnly("org.jetbrains:annotations:26.0.1")
+    compileOnlyApi("org.jspecify:jspecify:1.0.1")
 
     // Allow using Unsafe with newer javac versions
     compileOnly('me.eigenraven.java8unsupported:java-8-unsupported-shim:1.0.0')

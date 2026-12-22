@@ -1,8 +1,8 @@
 [versions]
 # https://asm.ow2.io/versions.html
-asm = "9.10.1"
-# https://central.sonatype.com/repository/maven-snapshots/org/lwjgl/lwjgl/3.4.3-SNAPSHOT/maven-metadata.xml
-lwjgl = "3.4.3"
+asm = "9.11.1"
+# https://central.sonatype.com/repository/maven-snapshots/org/lwjgl/lwjgl/3.5.0-SNAPSHOT/maven-metadata.xml
+lwjgl = "3.5.0-20261222.185712-1"
 
 [libraries]
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }

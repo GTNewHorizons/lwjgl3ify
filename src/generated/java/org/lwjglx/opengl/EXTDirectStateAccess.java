@@ -1,5 +1,9 @@
 package org.lwjglx.opengl;
 
+import java.nio.IntBuffer;
+
+import org.lwjgl.system.MemoryStack;
+
 public class EXTDirectStateAccess {
 
     public static final int GL_PROGRAM_MATRIX_EXT = (int) 36397;
@@ -1104,9 +1108,10 @@ public class EXTDirectStateAccess {
     }
 
     public static void glMultiTexParameterIEXT(int texunit, int target, int pname, int param) {
-
-        org.lwjgl.opengl.EXTDirectStateAccess.glMultiTexParameterIivEXT(texunit, target, pname, new int[] { param });
-
+        try (MemoryStack ms = MemoryStack.stackPush()) {
+            IntBuffer params = ms.ints(param);
+            org.lwjgl.opengl.EXTDirectStateAccess.glMultiTexParameterIivEXT(texunit, target, pname, params);
+        }
     }
 
     public static void glMultiTexParameterIEXT(int texunit, int target, int pname, java.nio.IntBuffer params) {
@@ -1114,9 +1119,10 @@ public class EXTDirectStateAccess {
     }
 
     public static void glMultiTexParameterIuEXT(int texunit, int target, int pname, int param) {
-
-        org.lwjgl.opengl.EXTDirectStateAccess.glMultiTexParameterIuivEXT(texunit, target, pname, new int[] { param });
-
+        try (MemoryStack ms = MemoryStack.stackPush()) {
+            IntBuffer params = ms.ints(param);
+            org.lwjgl.opengl.EXTDirectStateAccess.glMultiTexParameterIuivEXT(texunit, target, pname, params);
+        }
     }
 
     public static void glMultiTexParameterIuEXT(int texunit, int target, int pname, java.nio.IntBuffer params) {
@@ -1832,9 +1838,10 @@ public class EXTDirectStateAccess {
     }
 
     public static void glTextureParameterIEXT(int texture, int target, int pname, int param) {
-
-        org.lwjgl.opengl.EXTDirectStateAccess.glTextureParameterIivEXT(texture, target, pname, new int[] { param });
-
+        try (MemoryStack ms = MemoryStack.stackPush()) {
+            IntBuffer params = ms.ints(param);
+            org.lwjgl.opengl.EXTDirectStateAccess.glTextureParameterIivEXT(texture, target, pname, params);
+        }
     }
 
     public static void glTextureParameterIEXT(int texture, int target, int pname, java.nio.IntBuffer params) {
@@ -1842,9 +1849,10 @@ public class EXTDirectStateAccess {
     }
 
     public static void glTextureParameterIuEXT(int texture, int target, int pname, int param) {
-
-        org.lwjgl.opengl.EXTDirectStateAccess.glTextureParameterIuivEXT(texture, target, pname, new int[] { param });
-
+        try (MemoryStack ms = MemoryStack.stackPush()) {
+            IntBuffer params = ms.ints(param);
+            org.lwjgl.opengl.EXTDirectStateAccess.glTextureParameterIuivEXT(texture, target, pname, params);
+        }
     }
 
     public static void glTextureParameterIuEXT(int texture, int target, int pname, java.nio.IntBuffer params) {
