@@ -301,7 +301,7 @@ public class Display {
                     }
 
                     Sys.checkSdl(SDL_GL_MakeCurrent(sdlWindow, sdlMainGlContext));
-                    Sys.checkSdl(nSDL_GL_LoadLibrary(NULL));
+                    Sys.checkSdl(SDL_GL_LoadLibrary((ByteBuffer) null));
                     Sys.checkSdl(SDL_GL_MakeCurrent(sdlWindow, NULL));
                 }
 

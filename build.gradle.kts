@@ -20,8 +20,7 @@ plugins {
 val taskGroup = "lwjgl3ify"
 
 val newJavaToolchainSpec: JavaToolchainSpec.() -> Unit = {
-    vendor = JvmVendorSpec.AZUL
-    languageVersion = JavaLanguageVersion.of(17)
+    languageVersion = JavaLanguageVersion.of(25)
 }
 
 val addOpens = listOf(
@@ -118,15 +117,15 @@ sourceSets {
 
 tasks.named<JavaCompile>(hotswapSet.compileJavaTaskName).configure {
     javaCompiler = javaToolchains.compilerFor(newJavaToolchainSpec)
-    sourceCompatibility = JavaVersion.VERSION_17.majorVersion
-    targetCompatibility = JavaVersion.VERSION_17.majorVersion
+    sourceCompatibility = JavaVersion.VERSION_25.majorVersion
+    targetCompatibility = JavaVersion.VERSION_25.majorVersion
 }
 
 tasks.named<JavaCompile>(relauncherStubSet.compileJavaTaskName).configure {
     javaCompiler = javaToolchains.compilerFor(newJavaToolchainSpec)
-    sourceCompatibility = JavaVersion.VERSION_17.majorVersion
-    targetCompatibility = JavaVersion.VERSION_17.majorVersion
-    options.release = 17
+    sourceCompatibility = JavaVersion.VERSION_25.majorVersion
+    targetCompatibility = JavaVersion.VERSION_25.majorVersion
+    options.release = 25
 }
 
 tasks.createMcLauncherFiles {
@@ -418,8 +417,7 @@ runComparisonTool.configure {
 }
 
 val veryNewJavaToolchainSpec: JavaToolchainSpec.() -> Unit = {
-    vendor = JvmVendorSpec.AZUL
-    languageVersion = JavaLanguageVersion.of(21)
+    languageVersion = JavaLanguageVersion.of(27)
 }
 
 val newJavaLauncher = javaToolchains.launcherFor(veryNewJavaToolchainSpec)

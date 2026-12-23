@@ -32,3 +32,4 @@ whitelist.json
 !gradlew.bat
 layout.json
 buildSrc/build
+buildSrc/out

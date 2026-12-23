@@ -56,14 +56,12 @@ data class LwjglBinding(val name: String, val hasNatives: Boolean = true) {
 
 private val supportedNatives = listOf(
     makePlatform("freebsd",listOf("freebsd")),
-    makePlatform("linux-arm32",listOf("linux-arm32")),
     makePlatform("linux-arm64",listOf("linux-arm64")),
     makePlatform("linux-ppc64le",listOf("linux-ppc64le")),
     makePlatform("linux", listOf("linux")),
     makePlatform("macos-arm64", listOf("osx", "osx-arm64")),
     makePlatform("macos", listOf("osx")),
     makePlatform("windows-arm64", listOf("windows", "windows-arm64")),
-    makePlatform("windows-x86", listOf("windows")),
     makePlatform("windows", listOf("windows"))
 );
 

@@ -1,9 +1,8 @@
 package org.lwjglx.opengl;
 
 import org.lwjgl.opengl.GLDebugMessageCallback;
-import org.lwjgl.opengl.GLDebugMessageCallbackI;
 
-public class KHRDebugCallback extends org.lwjglx.PointerWrapperAbstract implements GLDebugMessageCallbackI {
+public class KHRDebugCallback extends org.lwjglx.PointerWrapperAbstract implements GLDebugMessageCallback {
 
     /** Severity levels. */
     private static final int GL_DEBUG_SEVERITY_HIGH = 0x9146, GL_DEBUG_SEVERITY_MEDIUM = 0x9147,
@@ -117,7 +116,7 @@ public class KHRDebugCallback extends org.lwjglx.PointerWrapperAbstract implemen
 
     @Override
     public long address() {
-        return GLDebugMessageCallbackI.super.address();
+        return GLDebugMessageCallback.super.address();
     }
 
     /** Implementations of this interface can be used to receive ARB_debug_output notifications. */

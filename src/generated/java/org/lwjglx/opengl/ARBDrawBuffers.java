@@ -1,5 +1,9 @@
 package org.lwjglx.opengl;
 
+import java.nio.IntBuffer;
+
+import org.lwjgl.system.MemoryStack;
+
 public class ARBDrawBuffers {
 
     public static final int GL_DRAW_BUFFER0_ARB = (int) 34853;
@@ -21,8 +25,10 @@ public class ARBDrawBuffers {
     public static final int GL_MAX_DRAW_BUFFERS_ARB = (int) 34852;
 
     public static void glDrawBuffersARB(int buffer) {
-
-        org.lwjgl.opengl.ARBDrawBuffers.glDrawBuffersARB(new int[] { buffer });
+        try (MemoryStack ms = MemoryStack.stackPush()) {
+            IntBuffer buffers = ms.ints(buffer);
+            org.lwjgl.opengl.ARBDrawBuffers.glDrawBuffersARB(buffers);
+        }
 
     }
 

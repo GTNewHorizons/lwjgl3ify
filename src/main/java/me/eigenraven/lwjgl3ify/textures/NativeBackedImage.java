@@ -139,7 +139,7 @@ public class NativeBackedImage extends BufferedImage implements AutoCloseable {
                     spngCheck(SPNG.spng_get_ihdr(ctx, ihdr));
 
                     imageBuffer = MemoryUtil.nmemAlloc(outSizeI);
-                    final int decodeEc = SPNG.nspng_decode_image(
+                    final int decodeEc = SPNG.$.decode_image(
                         ctx,
                         imageBuffer,
                         outSizeI,

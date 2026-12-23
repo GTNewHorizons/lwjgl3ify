@@ -9,6 +9,7 @@ import static org.lwjgl.sdl.SDLScancode.*;
 import static org.lwjgl.sdl.SDLVideo.*;
 import static org.lwjgl.system.MemoryUtil.*;
 
+import org.lwjgl.sdl.SDLKeyboard;
 import org.lwjgl.sdl.SDL_Event;
 import org.lwjgl.sdl.SDL_KeyboardEvent;
 import org.lwjgl.sdl.SDL_MouseButtonEvent;
@@ -108,7 +109,7 @@ public class Lwjgl3ifyEventLoop {
                 }
             }
         }
-        Mouse.sdlMouseButtonFlags = nSDL_GetMouseState(0, 0);
+        Mouse.sdlMouseButtonFlags = SDL_GetMouseState(null, null);
     }
 
     private static char rawKeyCodeToChar(int rawKeyCode) {
@@ -127,7 +128,7 @@ public class Lwjgl3ifyEventLoop {
         final short kmods = keyEvent.mod();
         final int keyCode = keyEvent.key();
         final int scanCode = keyEvent.scancode();
-        final long keyNamePtr = nSDL_GetKeyName(keyCode);
+        final long keyNamePtr = SDLKeyboard.$.GetKeyName(keyCode);
         final int rawKeyCode = SDL_GetKeyFromScancode(scanCode, kmods, false);
         final int lwjgl2KeyCode = KeyCodes.sdlKeycodeToLwjgl(keyCode);
         final int lwjgl2ScanCode = KeyCodes.sdlScancodeToLwjgl(scanCode);
