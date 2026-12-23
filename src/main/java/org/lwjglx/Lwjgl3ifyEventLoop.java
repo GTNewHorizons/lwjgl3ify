@@ -201,9 +201,6 @@ public class Lwjgl3ifyEventLoop {
                     // is left alt
                     ctrlGraphicalMode = Config.INPUT_CTRL_ALT_TEXT;
                 }
-                if (ctrlGraphicalMode) {
-                    Keyboard.addSdlKeyEvent(keyCode, scanCode, enumAction, kmods, escapeChar, ns);
-                }
             } else {
                 ctrlGraphicalMode = false;
             }
