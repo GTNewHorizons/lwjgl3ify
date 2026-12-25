@@ -35,10 +35,7 @@ import me.eigenraven.lwjgl3ify.rfb.EarlyConfig;
 
 public class Sys {
 
-    private static final int SDL_INPUT_SUBSYSTEMS = SDL_INIT_JOYSTICK | SDL_INIT_GAMEPAD
-        | SDL_INIT_HAPTIC
-        | SDL_INIT_SENSOR;
-    private static boolean sdlInputInitialized;
+    private static boolean sdlInputInitAttempted;
 
     static private void firstTimeInit() {
         Configuration.OPENGL_EXPLICIT_INIT.set(true);
@@ -85,12 +82,9 @@ public class Sys {
             if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
                 throw new SDLException("Could not initialize SDL.");
             }
-            if (Config.INPUT_EAGER_SDL_GAMEPAD) {
-                EarlyConfig.SDL_INPUT_REQUESTED = true;
-            }
             initRequestedInput();
-            if (!sdlInputInitialized) {
-                Lwjgl3ifyCoremod.LOGGER.info("SDL input subsystems not initialized, waiting for a mod to use them");
+            if (!sdlInputInitAttempted) {
+                Lwjgl3ifyCoremod.LOGGER.info("SDL input subsystems not initialized, waiting for a mod to request them");
             }
             // Platform-specific tricks
             switch (currentPlatform) {
@@ -157,14 +151,21 @@ public class Sys {
 
     // Main thread only.
     static void initRequestedInput() {
-        if (sdlInputInitialized || !EarlyConfig.SDL_INPUT_REQUESTED) {
+        if (sdlInputInitAttempted || !EarlyConfig.SDL_INPUT_REQUESTED) {
             return;
         }
-        sdlInputInitialized = true;
-        if (SDL_InitSubSystem(SDL_INPUT_SUBSYSTEMS)) {
-            Lwjgl3ifyCoremod.LOGGER.info("SDL input subsystems initialized");
+        sdlInputInitAttempted = true;
+        // Do not combine the flags: SDL stops every subsystem in the call if one fails.
+        initInputSubsystem(SDL_INIT_GAMEPAD, "gamepad");
+        initInputSubsystem(SDL_INIT_HAPTIC, "haptic");
+        initInputSubsystem(SDL_INIT_SENSOR, "sensor");
+    }
+
+    private static void initInputSubsystem(int subsystem, String name) {
+        if (SDL_InitSubSystem(subsystem)) {
+            Lwjgl3ifyCoremod.LOGGER.info("SDL {} subsystem initialized", name);
         } else {
-            Lwjgl3ifyCoremod.LOGGER.warn("Could not initialize SDL input subsystems: {}", SDL_GetError());
+            Lwjgl3ifyCoremod.LOGGER.warn("Could not initialize SDL {} subsystem: {}", name, SDL_GetError());
         }
     }
 
